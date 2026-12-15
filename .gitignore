@@ -1,0 +1,16 @@
+# your own working data: never published
+work/
+proxy_cache/
+media/
+demo/
+__pycache__/
+*.pyc
+
+# personal configuration (copy config.example.json to config.json)
+config.json
+config_backup.json
+
+# your sheet exports and the example photos (copyright belongs to the photographers)
+data/*.csv
+events/examples/*
+!events/examples/README.md

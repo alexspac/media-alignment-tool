@@ -1,0 +1,16 @@
+# Settings - see EDITING_CHARTS.md. setting is ignore / merge / impact / min_state_seconds.
+face,setting,a,b,note
+all,min_state_seconds,10,,
+north,impact,first,08:46:25,
+north,impact,second,09:02:54,
+north,merge,9,7,
+north,merge,15,14,
+east,impact,first,08:46:25,
+east,impact,second,09:02:54,
+east,merge,13,12,
+east,merge,14,12,
+south,impact,first,08:46:25,
+south,impact,second,09:02:54,
+south,ignore,C1,,
+west,impact,first,08:46:25,
+west,impact,second,09:02:54,

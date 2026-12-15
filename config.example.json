@@ -1,0 +1,11 @@
+{
+  "media_root": "D:\\",
+  "aligned_csv": "data/aligned.csv",
+  "unaligned_csv": "data/unaligned.csv",
+  "window_in": "08:46:00",
+  "window_out": "09:06:00",
+  "aligned_sheet_url": "https://docs.google.com/spreadsheets/d/1XIr24ADfU42ToQbcBvuYs04FEsR-CwNUKvMUPmKilaA/edit?gid=0#gid=0",
+  "unaligned_sheet_url": "https://docs.google.com/spreadsheets/d/1XIr24ADfU42ToQbcBvuYs04FEsR-CwNUKvMUPmKilaA/edit?gid=977617412#gid=977617412",
+  "assigned_by": "yourname",
+  "proxy": { "codec": "h264", "max_height": 720, "crf": 23, "gop": 1, "workers": 2 }
+}
