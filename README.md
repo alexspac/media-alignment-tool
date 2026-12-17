@@ -11,7 +11,7 @@ By default the dataset used is pulled from the spreadsheet linked above, and all
 ## Contents
 
 1. [Quick start](#1-quick-start)
-2. [The basics](#2-the-basics)
+2. [Premise](#2-premise)
 3. [Workflow](#3-workflow)
 4. [Hotkeys](#4-hotkeys)
 5. [Exporting](#5-exporting)
@@ -39,7 +39,7 @@ By default the dataset used is pulled from the spreadsheet linked above, and all
 
 4. Run `python server.py`. It will open on http://127.0.0.1:8765/.
 
-## 2. The basics
+## 2. Premise
 
 - A photo or video is collectively referred to as a **clip**.
 - A **reference** is a clip that already has a time (from the aligned sheet). References play together on one clock, so you can compare several instances of the same moment.
