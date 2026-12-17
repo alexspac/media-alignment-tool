@@ -315,6 +315,24 @@ body.hk-on .hk{display:block}
 .clippick .tile img{height:34px;display:block}
 .clippick .tile.sel{border-color:var(--accent);color:#fff}
 .clippick .tile.cur{box-shadow:0 0 0 1px #fff}
+
+/* ---- small screens: the left panel scrolls instead of squashing the picture ---- */
+#left{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#left>*{flex-shrink:0}
+#thead{position:sticky;top:0;z-index:4;background:var(--panel)}
+#tview{flex:1 0 clamp(170px,34vh,460px);min-height:170px}
+@media (max-width:1250px){#main{grid-template-columns:minmax(330px,var(--lw,38%)) 6px 1fr} #thead{flex-wrap:wrap}}
+/* the control block flattens into the scrolling panel so the Align row can stick to the bottom */
+#tctl{display:contents}
+#tctl>*{margin:0 10px 6px}
+#tctl>:first-child{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+#tctl .row:has(#btnAlign){position:sticky;bottom:0;z-index:3;margin:0;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line)}
+@media (max-height:800px){
+  #thead{padding:5px 10px 2px}
+  #tinfo{font-size:11.5px;line-height:1.3;padding-bottom:3px}
+  #opstrip{max-height:78px;overflow-y:auto}
+  #tctl{padding:5px 10px;gap:4px}
+}
 </style>
 </head>
 <body>
@@ -465,9 +483,9 @@ body.hk-on .hk{display:block}
 <div class="modal" id="mImp"><div class="card">
   <h2>Import photos</h2>
   <div class="row"><button id="impChoose" class="primary">Choose photos…</button><input type="file" id="impFiles" multiple accept="image/*,.heic,.tif,.tiff" style="display:none"><span class="dim" id="impChosen">Pick the photos in your normal file dialog (select many with Ctrl/Shift+click, or Ctrl+A), or drop them here.</span></div>
-  <div class="row dim" style="font-size:12px">Or scan a whole folder by path: <input id="impFolder" class="mono" style="flex:1" placeholder="C:\\photos\\John_Smith"><button id="impScan">Scan folder</button></div>
+  <div class="row dim" style="font-size:12px">Or scan a whole folder by path: <input id="impFolder" class="mono" style="flex:1" placeholder="C:\\photos\\Frank_Smith"><button id="impScan">Scan folder</button></div>
   <div class="impgrid">
-    <label>Operator</label><input id="impOp" autocomplete="off" placeholder="e.g. John Smith, or type Unknown">
+    <label>Operator</label><input id="impOp" autocomplete="off" placeholder="e.g. Gerald Moyle (NIST), or type Unknown">
     <label class="hid">Tag prefix</label><input id="impPrefix" class="mono hid">
     <label class="hid">First number</label><input id="impStart" type="number" min="1" value="1" class="mono hid">
     <label>Source URL</label><input id="impSource" placeholder="where these photos came from">
@@ -500,7 +518,7 @@ body.hk-on .hk{display:block}
     </div>
     <div id="cutSide">
       <div class="impgrid">
-        <label>Operator</label><input id="cutOp" autocomplete="off" placeholder="e.g. John Smith, or type Unknown">
+        <label>Operator</label><input id="cutOp" autocomplete="off" placeholder="e.g. Gerald Moyle (NIST), or type Unknown">
         <label class="hid">Tag prefix</label><input id="cutPrefix" class="mono hid">
         <label class="hid">First number</label><input id="cutStart" type="number" min="1" value="1" class="mono hid">
         <label>Source URL</label><input id="cutSource">
