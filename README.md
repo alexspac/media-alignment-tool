@@ -1,3 +1,4 @@
+
 # Media Alignment Tool
 
 ![Media alignment tool main page](docs/imgs/index.png)
@@ -14,7 +15,8 @@ By default the dataset used is pulled from the spreadsheet linked above, and all
 2. [Premise](#2-premise)
 3. [Workflow](#3-workflow)
 4. [Hotkeys](#4-hotkeys)
-5. [Exporting](#5-exporting)
+5. [Time blocking](#5-time-blocking)
+6. [Exporting](#6-exporting)
 
 ## 1. Quick start
 
@@ -92,7 +94,19 @@ These keys are listed in the window that **? Keys** opens, located furthest righ
 | `#` | **Show or hide the key hints** (also remembered): shows the relevant keys in the corner of the target box, the reference area, the timeline and each menu |
 | `Esc` | Close dialog / un-expand |
 
-## 5. Exporting
+## 5. Time blocking
+
+![Time blocking interface](docs/imgs/timeblock.png)
+
+Before a clip has been aligned to a precise time, it can be bounded to a smaller window of time where it could occur based on the broad characteristics visible in the clip. The time blocking interface in the tool provides multiple different ways to do this.
+
+- **Marking visible events** - A diagram of each face (opened using the tabs) displays a number of markers which can be selected to mark the visible activity at that region (clear/nothing there, smoke, fire, or unsure). You can fill these in any order and do not have to use every marker. The helper also shows a blinking marker, which will guide you through the most efficient events to add in order to reduce the window most efficiently.
+- **Selecting the timeline** - selecting any moment along the timeline will automatically fit to the range that shares that moment's visual characteristics. The visual preview provides an example image of that moment so it can be quickly compared to the target clip. Pressing `Shift`+`LMB` will select multiple ranges.
+- **Entering manually** - An expandable window allows the range to be set by hand, choosing whether the bound is between, before, after, or around an entered window. Selecting "around" requires only one time to be entered, such as occurring around an impact time or building collapse.
+
+
+
+## 6. Exporting
 
 The tool never writes to the sheet. Instead, after every change it writes to these files in `work/` which can be opened via the **Export** button in the header:
 
