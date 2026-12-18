@@ -51,7 +51,10 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 #right{display:flex;flex-direction:column;min-width:0;min-height:0}
 
 #thead{display:flex;align-items:center;gap:8px;padding:8px 10px 4px}
-#thead .tag{font:600 15px var(--mono)}
+#thead .tag{font:600 15px var(--mono);min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#thead .chip{flex:none;white-space:nowrap}
+#thead #top_op{min-width:0;flex:0 100 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* the operator shrinks first, then the clip name; buttons never leave the panel */
+#thead button{flex:none}
 .chip{border-radius:10px;padding:0 8px;font-size:11px;border:1px solid var(--line)}
 .chip.unaligned{color:var(--dim)} .chip.bracketed{color:var(--warn);border-color:var(--warn)} .chip.aligned{color:var(--ok);border-color:var(--ok)}
 #tinfo{padding:0 10px 6px;font-size:12px;display:grid;grid-template-columns:auto 1fr;gap:1px 8px}
@@ -315,24 +318,6 @@ body.hk-on .hk{display:block}
 .clippick .tile img{height:34px;display:block}
 .clippick .tile.sel{border-color:var(--accent);color:#fff}
 .clippick .tile.cur{box-shadow:0 0 0 1px #fff}
-
-/* ---- small screens: the left panel scrolls instead of squashing the picture ---- */
-#left{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-#left>*{flex-shrink:0}
-#thead{position:sticky;top:0;z-index:4;background:var(--panel)}
-#tview{flex:1 0 clamp(170px,34vh,460px);min-height:170px}
-@media (max-width:1250px){#main{grid-template-columns:minmax(330px,var(--lw,38%)) 6px 1fr} #thead{flex-wrap:wrap}}
-/* the control block flattens into the scrolling panel so the Align row can stick to the bottom */
-#tctl{display:contents}
-#tctl>*{margin:0 10px 6px}
-#tctl>:first-child{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
-#tctl .row:has(#btnAlign){position:sticky;bottom:0;z-index:3;margin:0;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line)}
-@media (max-height:800px){
-  #thead{padding:5px 10px 2px}
-  #tinfo{font-size:11.5px;line-height:1.3;padding-bottom:3px}
-  #opstrip{max-height:78px;overflow-y:auto}
-  #tctl{padding:5px 10px;gap:4px}
-}
 </style>
 </head>
 <body>
@@ -615,32 +600,29 @@ body.hk-on .hk{display:block}
 <div class="modal" id="mHelp"><div class="card">
   <h2>Keys</h2>
   <table class="pick">
-  <tr><td colspan="2"><b>Playback and references</b></td></tr>
+  <tr><td><kbd>#</kbd></td><td><b>Show or hide the key hints</b> (also remembered): shows the relevant keys in the corner of the target box, the reference area, the timeline and each menu</td></tr>
   <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td><b>Tap</b> = jump ±1 s. <b>Hold</b> = play backward / forward while held, without skipping frames. (<kbd>Space</kbd> plays / pauses.)</td></tr>
+  <tr><td>scroll over references</td><td>Playback speed, 0.25× steps up to 10× (shown in the reference toolbar)</td></tr>
   <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Jump ±10 s</td></tr>
   <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Step one frame back / forward (frame length of the expanded clip, else the first video)</td></tr>
   <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
-  <tr><td>scroll over references</td><td>Playback speed, 0.25× steps up to 10× (shown in the reference toolbar)</td></tr>
-  <tr><td><kbd>R</kbd></td><td>Choose reference clips</td></tr>
-  <tr><td>click a reference</td><td>Expand it (click again to restore the grid)</td></tr>
-  <tr><td colspan="2"><b>Targets</b></td></tr>
-  <tr><td><kbd>T</kbd></td><td>Target list</td></tr>
-  <tr><td><kbd>N</kbd> / <kbd>M</kbd></td><td>Previous / next target: an operator's clips in order, then on to the next operator (rolls round). <kbd>Shift</kbd>+<kbd>N</kbd>/<kbd>M</kbd>, or Shift+click on the ‹ › buttons, jumps to the previous / next operator (their first unaligned clip). After you align a clip you go to the operator's next unaligned one; once all of theirs are aligned you stay on the last clip.</td></tr>
-  <tr><td><kbd>Enter</kbd></td><td>Mark target as aligned at the playhead → Align here</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Mark target as aligned at the playhead → categorise</td></tr>
   <tr><td><kbd>B</kbd></td><td>Time block the target</td></tr>
-  <tr><td><kbd>I</kbd></td><td>Add / remove a candidate alignment mark at the current frame</td></tr>
-  <tr><td><kbd>G</kbd></td><td>Jump to the start of the target's time window (or to the aligned time, once aligned)</td></tr>
-  <tr><td><kbd>E</kbd></td><td>Edit the target's operator, source, location, coordinates and broadest uncertainty</td></tr>
-  <tr><td>Remove</td><td>Button under the target: removes a clip from the pool (confirms first)</td></tr>
-  <tr><td>wheel / drag on target</td><td>Zoom / pan the target (view only). Double-click or <kbd>0</kbd> resets.</td></tr>
   <tr><td colspan="2"><b>Video targets</b></td></tr>
   <tr><td><kbd>V</kbd></td><td>Play / pause the target video (when linked: play / pause everything)</td></tr>
   <tr><td><kbd>A</kbd> <kbd>D</kbd> · <kbd>Q</kbd> <kbd>W</kbd></td><td>Scrub the target back / forward 1 s · 10 s. When the target is linked to the references (aligned videos are, automatically) they move together. Hold <kbd>Shift</kbd> to move only the target against the references (same step size).</td></tr>
   <tr><td><kbd>Z</kbd> <kbd>X</kbd> · <kbd>,</kbd> <kbd>.</kbd></td><td>One frame back / forward: <kbd>Z</kbd> <kbd>X</kbd> on the target, <kbd>,</kbd> <kbd>.</kbd> on the references. When linked, both move together. Hold <kbd>Shift</kbd> with them to move <b>only</b> that side (the other stays put). The seek bar does the same when dragged with a modifier held.</td></tr>
+  <tr><td><kbd>I</kbd></td><td>Add / remove a candidate alignment mark at the current frame</td></tr>
   <tr><td><kbd>L</kbd></td><td>Link / unlink the target to the reference clock. Unaligned: links at its current frame, then use the modifier keys above to slide one side against the other until the picture matches. Aligned: links at the saved alignment (done automatically when the clip opens); press again to unsync. <kbd>Enter</kbd> then saves "this frame = this time" and works out the clip's true start.</td></tr>
+  <tr><td><kbd>G</kbd></td><td>Jump to the start of the target's time window (or to the aligned time, once aligned)</td></tr>
+  <tr><td><kbd>R</kbd></td><td>Choose reference clips</td></tr>
+  <tr><td><kbd>N</kbd> / <kbd>M</kbd></td><td>Previous / next target: an operator's clips in order, then on to the next operator (rolls round). <kbd>Shift</kbd>+<kbd>N</kbd>/<kbd>M</kbd>, or Shift+click on the ‹ › buttons, jumps to the previous / next operator (their first unaligned clip). After you align a clip you go to the operator's next unaligned one; once all of theirs are aligned you stay on the last clip.</td></tr>
+  <tr><td><kbd>T</kbd></td><td>Target list</td></tr>
   <tr><td><kbd>P</kbd></td><td>Path: show / hide the map for the videographer's waypoints (videos)</td></tr>
-  <tr><td colspan="2"><b>General</b></td></tr>
-  <tr><td><kbd>#</kbd></td><td><b>Show or hide the key hints</b> (also remembered): shows the relevant keys in the corner of the target box, the reference area, the timeline and each menu</td></tr>
+  <tr><td><kbd>E</kbd></td><td>Edit the target's operator, source, location, coordinates and broadest uncertainty</td></tr>
+  <tr><td>Remove</td><td>Button under the target: removes a duplicate clip from the pool (asks first)</td></tr>
+  <tr><td>click a reference</td><td>Expand it (click again to restore the grid)</td></tr>
+  <tr><td>wheel / drag on target</td><td>Zoom / pan the target (view only). Double-click or <kbd>0</kbd> resets.</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Close dialog / un-expand</td></tr>
   </table>
   <div class="foot"><button class="primary" id="helpOk">Close</button></div>
@@ -792,7 +774,7 @@ function selectTarget(tag){
   if(!tag) return;
   S.cur = tag; ls.set("target", tag);
   const t = curT();
-  $("#ttag").textContent = t.tag; $("#top_op").textContent = t.operator;
+  $("#ttag").textContent = t.tag; $("#ttag").title = t.tag; $("#top_op").textContent = t.operator; $("#top_op").title = t.operator;
   S.view.c = 1; S.view.b = 1; $("#rc").value = 1; $("#rb").value = 1;
   const isV = t.medium === "Video", img = $("#timg"), vid = $("#tvid"); img.style.visibility = "hidden"; vid.style.visibility = "hidden";
   img.style.display = isV ? "none" : ""; vid.style.display = isV ? "" : "none"; $("#vctl").style.display = isV ? "" : "none"; $("#tAud").style.display = isV ? "" : "none"; $("#pcand").style.display = isV ? "none" : ""; pRender();
