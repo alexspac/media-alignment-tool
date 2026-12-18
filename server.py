@@ -28,7 +28,7 @@ import threading
 import time
 import webbrowser
 import glob as _glob
-import svg_events
+import face_charts
 import importer
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -280,14 +280,19 @@ class App:
         self.import_dir = Path(cfg["media_dir"]) if cfg.get("media_dir") else Path(self.media_root or self.root) / "media"
         shutil.rmtree(self.work / "staging", ignore_errors=True)
         self.sheet_report = self.refresh_sheets(startup=True)
+        for key, ck in (("aligned", "aligned_csv"), ("unaligned", "unaligned_csv")):
+            if not (self.root / self.cfg[ck]).exists():
+                why = "; ".join(self.sheet_report.get("problems", [])) or f"no {key}_sheet_url is set in config.json"
+                raise SystemExit(f"\nNo {key} sheet data: {self.cfg[ck]} does not exist and could not be downloaded ({why}).\n"
+                                 f"Set {key}_sheet_url in config.json (and check your connection), or put a CSV export of that tab at {self.cfg[ck]}.")
         self.load_csvs()
         self.load_state()
         self.sync_revised()
         self.reasons = self._load_reasons()
         ev = self.root / cfg.get("events_dir", "events")
         self.events_dir = ev if ev.exists() else APP / "events"
-        self.events = svg_events.load_faces(str(self.events_dir))
-        self.templates = svg_events.load_templates(str(self.events_dir))
+        self.events = face_charts.load_faces(str(self.events_dir))
+        self.templates = face_charts.load_templates(str(self.events_dir))
         exd = cfg.get("examples_dir")                      # optional: keep example photos anywhere (so tool updates never touch them)
         self.examples_dir = Path(exd).expanduser() if exd else self.events_dir / "examples"
         self.examples_dir.mkdir(parents=True, exist_ok=True)
@@ -2779,14 +2784,14 @@ class Handler(BaseHTTPRequestHandler):
                                    title=app.u_title[0][:300] if app.u_title else "", sheet_status=getattr(app, "sheet_status", {})))
         if p == "/api/events":
             faces = {}
-            app.events = svg_events.load_faces(str(app.events_dir))        # re-read every time, so charts.csv/settings.csv changes show after a page reload
+            app.events = face_charts.load_faces(str(app.events_dir))        # re-read every time, so charts.csv/settings.csv changes show after a page reload
             for f, d in app.events.items():
                 tpl = app.templates.get(f)
                 rows = d["rows"]
                 if tpl:                                          # states are worked out over the circled rows when a template exists
                     circ = re.findall(r'data-row="([A-Z]\d+)"', tpl)
                     rows = [r for r in d["rows"] if r in circ] or d["rows"]
-                fs = svg_events.face_states(d, rows)
+                fs = face_charts.face_states(d, rows)
                 lanes = {r: sorted([e["t0"], e["t1"], e["state"]] for e in d["events"].get(r, []) if e["state"] in ("smoke", "fire")) for r in d["rows"]}
                 faces[f] = dict(rows=fs["rows"], windows=fs["windows"], impacts=d.get("impacts"), template=tpl, lanes=lanes, laneRows=d["rows"], ignored=d.get("ignore") or [], moments=d.get("moments") or [], nodata={r: v for r, v in (d.get("nodata") or {}).items() if v})
             ex = {}
