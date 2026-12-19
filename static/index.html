@@ -460,7 +460,7 @@ body.hk-on .hk{display:block}
   <div class="row dim" style="font-size:12px">These files are rewritten a moment after every change. Nothing here touches the Google Sheet: copy from them.</div>
   <div class="row"><span class="mono" id="resPath" style="flex:1;word-break:break-all"></span><button id="resCopy">Copy path</button><button id="resFolder" class="primary">Open folder</button></div>
   <table id="resTbl" style="width:100%;border-collapse:collapse;margin-top:6px"><tbody></tbody></table>
-  <div class="dim" style="font-size:12px;margin-top:8px">To bring them into the sheet: (1) paste <b>newly_aligned.csv</b> as new rows and overwrite the rows listed in <b>revised_aligned_rows.csv</b> (ignore its first and REVISION columns); (2) use <b>sheet_replacements.csv</b> with Find and replace to turn each $TAG$ into the clip's tag (the other columns help you check it is the right entry); (3) add <b>new_unaligned_rows.csv</b> to the unaligned sheet and delete the rows in <b>unaligned_rows_to_remove.csv</b> from it.</div>
+  <div class="dim" style="font-size:12px;margin-top:8px">To bring them into the sheet: (1) paste <b>newly_aligned.csv</b> as new rows and overwrite the rows of the clips listed in <b>revised_aligned_rows.csv</b> (find each in the sheet by the operator, start time and reference in its first three columns, which you leave out when pasting); (2) use <b>sheet_replacements.csv</b> with Find and replace to turn each $TAG$ into the clip's tag (the Operator, Start, End and Length columns help you check it is the right entry); (3) add <b>new_unaligned_rows.csv</b> to the unaligned sheet and delete the rows in <b>unaligned_rows_to_remove.csv</b> from it.</div>
   <div class="foot"><span style="flex:1"></span><button id="resClose">Close</button></div>
 </div></div>
 
@@ -900,8 +900,8 @@ async function openUnlock(){
   ${li("Photos that were aligned from it by EXIF are not updated automatically; you can re-run “Align from EXIF” afterwards.")}
   </ul>
   <h3>What you must do to bring it into your sheet</h3><ol>
-  ${li(`After saving, open <span class="mono">${esc(d.out_file)}</span>. It holds the sheet columns you fill in, with the new Start, End, Start (60 FPS) and Alignment Notes, plus the old Reference / Start / Uncertainty in three “REVISION: old …” columns.`)}
-  ${li(`In the master sheet find the row whose Reference is <span class="mono">${esc(t.tag)}</span> and <b>overwrite</b> it (never append it, or the clip appears twice). Leave out the three REVISION columns.`)}
+  ${li(`After saving, open <span class="mono">${esc(d.out_file)}</span>. It holds the sheet columns you fill in, with the new Start, End, Start (60 FPS) and Alignment Notes, preceded by three columns (operator, old Start, old Reference) that you use to find the row.`)}
+  ${li(`In the master sheet find the row whose Reference is <span class="mono">${esc(t.tag)}</span> and <b>overwrite</b> it (never append it, or the clip appears twice). Leave out the first three columns. Check it is the right row yourself: the operator and old start time are given for that.`)}
   ${li("Update anything else that uses the old Reference tag (other sheets, notes in other rows).")}
   ${li("Changed your mind before pasting? Use “Discard revision” on the clip and nothing needs undoing.")}
   </ol>`;

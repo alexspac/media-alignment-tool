@@ -1099,7 +1099,6 @@ class App:
                 texts[self.new_ref(tag, al["time"])] = al.get("notes", "")
         notes_out, used, users = self.sheet_notes(layout, texts)
         final_row = {t: i + 2 for i, (t, _st, _kind) in enumerate(layout)}        # reference -> row it ends up in once everything is in the sheet
-        ACT = "ACTION (not a sheet column: leave it out when copying)"
         ncol = len(self.u_header)
         iu, inotes = self.u_ix["Uncertainty"], self.u_ix["Alignment Notes"]
         # clips that came from the unaligned sheet and have been aligned here: the rows to delete from it (once the new rows are in the aligned sheet)
@@ -1185,7 +1184,7 @@ class App:
         # to overwrite that row in the master sheet (never appended, or the clip would appear twice)
         with self._wopen("revised_aligned_rows.csv") as f:
             w = csv.writer(f)
-            w.writerow([ACT] + out_cols + ["REVISION: old Reference", "REVISION: old Start", "REVISION: old Uncertainty"])
+            w.writerow(["Operator (find the row by this)", "Start on sheet (find the row by this)", "Reference on sheet (find the row by this)"] + out_cols)
             for tag in self.rtargets:
                 al = (self.state["targets"].get(tag) or {}).get("aligned")
                 fr = (self.state["targets"].get(tag) or {}).get("frames")
@@ -1218,8 +1217,8 @@ class App:
                 setv("Date Assigned", al.get("date", today))
                 setv("Assigned By", al.get("by", s.get("assigned_by", "")))
                 nr = self.new_ref(tag, tm)
-                w.writerow([f"UPDATE existing row {self.a_rownum[tag]} (Reference {tag}); overwrite it, do not add"]
-                           + [row[self.a_ix[n]] if n in self.a_ix else "" for n in out_cols] + [tag, fmt_ms(c["start"]), c["unc_raw"]])
+                w.writerow([c["operator"], fmt_ms(c["start"]), tag]            # the row numbers are deliberately not given: look the clip up in the sheet yourself
+                           + [row[self.a_ix[n]] if n in self.a_ix else "" for n in out_cols])
         # find-and-replace list: notes contain $TAG$ placeholders; each is replaced by the tag text itself. The other columns are only there to find the right entry.
         span = {}
         for t, ts in self.state["targets"].items():
@@ -1239,11 +1238,12 @@ class App:
                 span.setdefault(t, (c["start"], c.get("end")))
         with self._wopen("sheet_replacements.csv") as f:
             w = csv.writer(f)
-            w.writerow(["Find", "Replace with", "Clip", "Start", "End", "Length"])
+            w.writerow(["Find", "Replace with", "Operator", "Start", "End", "Length"])
             for ph in sorted(used, key=lambda k: (used[k][1], k)):
                 tag = used[ph][0]
                 st, en = span.get(tag, (None, None))
-                w.writerow(["$" + ph + "$", tag, tag_base(tag), fmt_ms(st) if st is not None else "",
+                oc = self.clips.get(tag) or self.targets.get(tag) or {}
+                w.writerow(["$" + ph + "$", tag, oc.get("operator", ""), fmt_ms(st) if st is not None else "",
                             fmt_ms(en) if en is not None else "", f"{en - st:.2f}s" if en is not None and st is not None else ""])
         for old in ("sheet_row_plan.csv", "unaligned_working.csv"):          # no longer produced
             try: (self.work / old).unlink()
@@ -1251,10 +1251,10 @@ class App:
 
     RESULT_FILES = [
         ("newly_aligned.csv", "New rows for the aligned sheet: only the columns you fill in, in sheet order."),
-        ("revised_aligned_rows.csv", "Rows already on the aligned sheet that you changed: overwrite them, do not add."),
+        ("revised_aligned_rows.csv", "Clips already on the aligned sheet that you changed. Find each in the sheet by its operator, start time and reference, then overwrite that row (never add it)."),
         ("new_unaligned_rows.csv", "Clips you added (photos or cut videos) that are still not aligned: new rows for the UNALIGNED sheet, in its own columns."),
         ("unaligned_rows_to_remove.csv", "Rows to delete from the UNALIGNED sheet: clips you have aligned, and clips you removed here."),
-        ("sheet_replacements.csv", "Find and replace list: turns each $TAG$ in the notes into the clip's tag. Clip, start, end and length help you check it is the right entry."),
+        ("sheet_replacements.csv", "Find and replace list: turns each $TAG$ in the notes into the clip's tag. Operator, start, end and length help you check it is the right entry."),
     ]
 
     def result_files(self):

@@ -113,10 +113,10 @@ The tool never writes to the sheet. Instead, after every change it writes to the
 | File | For |
 |---|---|
 | `newly_aligned.csv` | clips aligned in the editor which are ready to add to the main sheet |
-| `revised_aligned_rows.csv` | sheet clips that were unlocked and changed, first column lists which row to edit in the main sheet (not hugely reliable) |
+| `revised_aligned_rows.csv` | sheet clips that were unlocked and changed. The first three columns (operator, start time and reference of the clip as it is on the sheet) are for finding the clip |
 | `new_unaligned_rows.csv` | clips that were added through the editor but have not been aligned, to be added to the unaligned sheet |
 | `unaligned_rows_to_remove.csv` | the unaligned-sheet rows that have since aligned, to be deleted from the unaligned sheet |
-| `sheet_replacements.csv` | the find-and-replace list for the `$TAG$` placeholders (not hugely reliable - adding new entries shifts each operator's reference tag, so perform the find-and-replace at the end and make sure it is correct before committing) |
+| `sheet_replacements.csv` | the find-and-replace list for the `$TAG$` placeholders, with the operator and times of each clip so you can check it is the right one (adding new entries shifts each operator's reference tag, so perform the find-and-replace at the end and make sure it is correct before committing) |
 
 The tool automatically detects clips that have been added to the sheet and hides them from the local list.
 
