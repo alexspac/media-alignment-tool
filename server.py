@@ -786,8 +786,16 @@ class App:
         return []
 
     # ---- propagation + views
+    def _batch(self, tag):
+        """Series order is only compared inside one batch: the aligned sheet, the unaligned sheet, and each upload made in this tool are separate batches
+        (a later upload of an operator's photos may well have been taken before the ones already on a sheet)."""
+        t = self.targets.get(tag)
+        if t is None:
+            return "A"
+        return ("L", t.get("import_set") or "") if t.get("added") else "U"
+
     def _sources(self):
-        """operator key -> [(n0, n1, time, tag)] of everything with a trustworthy time."""
+        """(operator key, batch) -> [(n0, n1, time, tag)] of everything with a trustworthy time."""
         src = {}
         for c in self.clips.values():
             if c["opkey"] is None or c["start"] is None:
@@ -801,19 +809,20 @@ class App:
                 t = u["lo"]                          # conservative: earliest it could be
             else:
                 continue
-            src.setdefault(c["opkey"], []).append((c["ord"], c["ord"], t, c["tag"]))
+            src.setdefault((c["opkey"], "A"), []).append((c["ord"], c["ord"], t, c["tag"]))
             # upper bound for the clips BEFORE this one: when it starts, at the latest (a range counts by its end, an open "after" gives none)
             th = c["start"] if u["kind"] in ("none", "precise", "unparsed") else u["hi"]
             if th is not None:
-                src.setdefault((c["opkey"], "hi"), []).append((c["ord"], c["ord"], th, c["tag"]))
+                src.setdefault((c["opkey"], "A", "hi"), []).append((c["ord"], c["ord"], th, c["tag"]))
         for tag, ts in self.state["targets"].items():
             al = ts.get("aligned")
             tg = self.targets.get(tag) or self.rtargets.get(tag)
             if al and al.get("bound"):
                 continue                                  # only bounded by its neighbours: it tells the others nothing new
             if al and tg and tg["opkey"] is not None:
-                src.setdefault(tg["opkey"], []).append((tg["ord"], tg["ord"], al["time"], tag))
-                src.setdefault((tg["opkey"], "hi"), []).append((tg["ord"], tg["ord"], al["time"], tag))      # an aligned clip starts at its time: every earlier clip must start before it
+                bt = self._batch(tag)
+                src.setdefault((tg["opkey"], bt), []).append((tg["ord"], tg["ord"], al["time"], tag))
+                src.setdefault((tg["opkey"], bt, "hi"), []).append((tg["ord"], tg["ord"], al["time"], tag))      # an aligned clip starts at its time: every earlier clip must start before it
         return src
 
     def target_views(self):
@@ -882,14 +891,14 @@ class App:
         # chronological propagation
         plo, pfrom, lows = None, None, []
         if t["opkey"] is not None and t.get("ord") is not None:
-            for (a, b, tm, stag) in src.get(t["opkey"], []):
+            for (a, b, tm, stag) in src.get((t["opkey"], self._batch(tag)), []):
                 if stag != tag and b is not None and b < t["ord"]:
                     lows.append((tm, stag))
                     if plo is None or tm > plo:
                         plo, pfrom = tm, stag
         phi, pto, highs = None, None, []
         if t["opkey"] is not None and t.get("ord") is not None:
-            for (a, b, tm, stag) in src.get((t["opkey"], "hi"), []):
+            for (a, b, tm, stag) in src.get((t["opkey"], self._batch(tag), "hi"), []):
                 if stag != tag and a is not None and a > t["ord"]:
                     highs.append((tm, stag))
                     if phi is None or tm < phi:
@@ -947,7 +956,7 @@ class App:
                     conflict=(elo is not None and ehi is not None and elo > ehi),
                     bracket=br, aligned=al, exists=t["exists"], path=t["path"], n0=t["n0"], ord=t.get("ord"), ord_file=t.get("ord_file"), added=t.get("added", False), missing=t.get("missing", []), place=t.get("place", ""), src=t.get("src", ""), opkey=t["opkey"],
                     ext=os.path.splitext(t["path"] or "")[1].lower(), start_off=t.get("start_off"), end_off=t.get("end_off"), vfps=t.get("vfps"), marks=[_norm_mark(m) for m in ts.get("marks", t.get("marks", []))],
-                    exif_time=t.get("exif_time", ""), stated_time=t.get("stated_time", ""), import_set=t.get("import_set", ""),
+                    exif_time=t.get("exif_time", ""), stated_time=t.get("stated_time", ""), import_set=t.get("import_set", ""), batch=json.dumps(self._batch(tag)),
                     waypoints=self.waypoints_of(tag), by=(al or {}).get("by") or t.get("by") or "")
 
     # ---- re-importing into the sheet: where every clip will sit, and notes that point at other clips
@@ -2288,6 +2297,11 @@ class App:
 
     # ------------------------------------------------------------------ proxies
     def _ffmpeg_supports_fps_mode(self):
+        missing = [x for x in ("ffmpeg", "ffprobe") if not shutil.which(x)]
+        if missing:
+            print(f"\nWARNING: {' and '.join(missing)} not found on PATH, so videos cannot be prepared (photos still work).\n"
+                  "Install FFmpeg, add its bin folder to PATH, open a NEW terminal, check that 'ffmpeg -version' works there, and start the tool again.\n")
+            return True
         try:
             out = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout
             m = re.search(r"ffmpeg version\D*(\d+)\.(\d+)", out)
@@ -2402,8 +2416,8 @@ class App:
                     except OSError: pass
                 job = self.jobs[tag] = dict(key=keyh, status="done", pct=100, meta=json.loads(metah.read_text()), tag=tag, hq=True, out=str(outh))
                 return self._job_view(job)
-            if job and job["status"] == "cancelled" and key == job["key"] and not retry:
-                return self._job_view(job)             # stays cancelled until the user asks again
+            if job and job["status"] in ("cancelled", "error") and key == job["key"] and not retry:
+                return self._job_view(job)             # stays cancelled / failed (showing why) until the user asks again; it used to start over every poll, so a failing encode looked like "waiting" for ever
             if job and job["key"] == key and job["status"] in ("queued", "running", "done"):
                 self._start_hq(tag, c, plan)
                 return self._job_view(job)
@@ -2629,7 +2643,9 @@ class App:
             meta.write_text(json.dumps(m))
             job["meta"], job["pct"], job["status"] = m, 100, "done"
         except Exception as e:  # noqa
-            job["status"], job["error"] = ("cancelled", "cancelled") if job.get("cancelled") else ("error", str(e))
+            msg = ("FFmpeg was not found: install it and add it to PATH (see the README Quick start), then restart this tool. Check with: ffmpeg -version"
+                   if isinstance(e, FileNotFoundError) else str(e))
+            job["status"], job["error"] = ("cancelled", "cancelled") if job.get("cancelled") else ("error", msg)
             try:
                 os.remove(part)
             except OSError:

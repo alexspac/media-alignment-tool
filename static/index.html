@@ -316,8 +316,10 @@ body.hk-on .hk{display:block}
 .clippick .tiles{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto}
 .clippick .tile{display:flex;flex-direction:column;align-items:center;gap:1px;border:2px solid transparent;border-radius:4px;padding:1px 2px;cursor:pointer;background:#20242c;font:9px var(--mono);color:var(--dim)}
 .clippick .tile img{height:34px;display:block}
-.clippick .tile.sel{border-color:var(--accent);color:#fff}
-.clippick .tile.cur{box-shadow:0 0 0 1px #fff}
+.clippick .tile{border-color:#3a3f4a;min-width:40px}
+.clippick .tile.tm{border-color:#3fb97a}                       /* this clip has its time block */
+.clippick .tile.sel{border-color:var(--accent);color:#fff}      /* selected: the open clip's time block goes to it too */
+.clippick .tile.cur{box-shadow:0 0 0 2px #fff;color:#fff}
 </style>
 </head>
 <body>
@@ -451,7 +453,7 @@ body.hk-on .hk{display:block}
     <div class="row" id="brRowHi"><label class="k">To</label><input id="brHi" class="mono" style="width:120px"><button data-now="brHi">= playhead</button></div>
     <div class="row"><label class="k">Result</label><span class="mono" id="brPrev"></span><span style="flex:1"></span><button id="brOk" class="primary">Use this range</button></div>
   </details>
-  <div class="foot"><button id="brRevert" class="danger">Revert to original</button><span style="flex:1"></span><button id="evCancel">Cancel</button><button id="evOk" class="primary">Use events as time block</button></div>
+  <div class="foot"><button id="brRevert" class="danger">Revert to original</button><span style="flex:1"></span><button id="evCancel">Cancel</button><button id="evOk" class="primary">Confirm and close</button></div>
 </div></div>
 
 <!-- results -->
@@ -824,7 +826,7 @@ function renderTargetInfo(){
   const add = (k, v, cls="") => rows.push(`<span class="k">${k}</span><span class="${cls}">${v}</span>`);
   add("Medium", esc(t.medium || "") + (t.by ? ` · aligned by <b>${esc(t.by)}</b>` : (t.status === "aligned" || isSheetA(t) ? ` · <span class="dim">no one recorded as having aligned it</span>` : "")));
   add("Original", `<span class="mono">${esc(t.orig_unc || "–")}</span>`);
-  if(t.bracket) add("Time block", `<span class="mono">${esc(t.unc)}</span>` + (t.prop_clash ? ` <span class="bad">${esc((t.prop_clash_from || []).join(", ") || "A neighbouring clip")} contradicts it, so ${(t.prop_clash_from || []).length > 1 ? "they are" : "it is"} not applied</span>` : ""), "warn");
+  if(t.bracket) add("Time block", `<span class="mono">${esc(t.unc)}</span>` + (t.prop_clash ? ` <span class="bad">series order disagrees with it (${esc((t.prop_clash_from || []).join(", ") || "a neighbouring clip")}); the time block stays as you set it</span>` : ""), "warn");
   const sts = t.bracket && t.bracket.events && t.bracket.events.stretches;
   if(sts && sts.length > 1) add("Stretches", sts.map(([a, b]) => `<span class="mono">${fmtT(a, false)} → ${fmtT(b, false)}</span>`).join(" · "), "warn");
   if(t.ord != null) add("Series order", `<span class="mono">#${t.ord + 1}</span> <span class="dim">in ${esc(t.operator)}'s series · frame order from file ${esc(t.ord_file || "(none known)")}</span>`, "dim");
@@ -1062,7 +1064,7 @@ async function pollProxies(){
     const d = await api("/api/proxy/status?tags=" + need.map(encodeURIComponent).join("|"));
     for(const [tag, st] of Object.entries(d)){
       S.pstat[tag] = st; const cell = cells[tag]; if(!cell) continue;
-      if(st.status === "cancelled"){ cell.ov.textContent = "cancelled - click to restart"; cell.ov.style.pointerEvents = "auto"; cell.ov.style.cursor = "pointer"; cell.ov.onclick = async () => { cell.ov.onclick = null; cell.ov.style.pointerEvents = ""; cell.ov.textContent = "waiting…"; await api("/api/proxy/status?retry=1&tags=" + encodeURIComponent(tag)); pollProxies(); }; continue; }
+      if(st.status === "cancelled" || (st.status === "error" && !cell.ready)){ cell.ov.textContent = st.status === "error" ? `${st.error || "failed"} - click to retry` : "cancelled - click to restart"; cell.ov.style.pointerEvents = "auto"; cell.ov.style.cursor = "pointer"; cell.ov.onclick = async () => { cell.ov.onclick = null; cell.ov.style.pointerEvents = ""; cell.ov.textContent = "waiting…"; await api("/api/proxy/status?retry=1&tags=" + encodeURIComponent(tag)); pollProxies(); }; continue; }
       if(st.status === "done" && cell.ready && st.hq === "done" && st.hq_meta && !cell.hqDone){ swapToGood(cell, st.hq_meta); continue; }
       cell.hqPending = !!(cell.ready && (st.hq === "queued" || st.hq === "running"));
       if(cell.ready){ const hq = cell.el.querySelector(".hq"); hq.classList.toggle("on", cell.hqPending);
@@ -1516,10 +1518,10 @@ function brUpdate(){
 }
 ["#brKind", "#brLo", "#brHi"].forEach(s => $(s).oninput = brUpdate);
 document.querySelectorAll("[data-now]").forEach(b => b.onclick = () => { $("#" + b.dataset.now).value = fmtT(S.t); brUpdate(); });
-const evTags = () => $("#evApply").style.display !== "none" ? [...EV.sel] : [S.cur];
+const evTags = () => [S.cur, ...[...EV.tick].filter(x => x !== S.cur)];
 $("#brOk").onclick = async () => {
   const {k, lo, hi, ok} = brUpdate(); if(!ok) return;
-  const tags = evTags(); if(!tags.length){ toast("Select at least one clip"); return; }
+  const tags = evTags(); if(!evConfirmReplace(tags)) return;
   const d = await api("/api/bracket/batch", {tags, kind:k, lo, hi});
   $("#mEv").classList.remove("open"); updateTargets(d.targets); toast(tags.length > 1 ? `Time block saved for ${tags.length} clips` : "Time block saved");
 };
@@ -1528,32 +1530,31 @@ $("#brRevert").onclick = async () => { const d = await api("/api/bracket/clear",
 
 
 /* ------------------------------------------------------------------ clip picker: choose which clips a time block applies to */
-function clipPicker(box, tags, sel, curTag){
+function clipPicker(box, tags, sel, curTag, onOpen, hasTM){
+  // Click a clip = open it for its own time block. Shift+click (or Ctrl+click) other clips to select them: the open clip's time block is then applied to all of them.
   box.className = "clippick"; box.innerHTML = "";
   const head = document.createElement("div"); head.className = "ph";
-  head.innerHTML = `<b>Apply to</b><span class="dim" data-n></span><span class="dim" style="font-size:11px">click = one, Shift+click = a range, Ctrl+click = add / remove</span><span style="flex:1"></span><button data-a="all">Select all</button><button data-a="none">Select none</button><button data-a="cur">Just this clip</button>`;
+  head.innerHTML = `<b>Clips in this set</b><span class="dim" data-n></span><span class="dim" style="font-size:11px">click = open · Shift+click = select several</span><span style="flex:1"></span><button data-a="all">Select all</button><button data-a="none">Select none</button><button data-a="apply" class="primary" title="Give the open clip's time block to the selected clips (and save it for the open clip); the dialogue stays open">Apply to selected</button>`;
   const tiles = document.createElement("div"); tiles.className = "tiles"; box.append(head, tiles);
-  let anchor = Math.max(0, tags.indexOf(curTag));
-  const upd = () => { head.querySelector("[data-n]").textContent = `${sel.size} of ${tags.length} selected`; tiles.querySelectorAll(".tile").forEach(t => t.classList.toggle("sel", sel.has(t.dataset.tag))); box.onchange && box.onchange(); };
+  sel.delete(curTag);
+  const upd = () => { head.querySelector("[data-n]").textContent = sel.size ? `${sel.size} selected` : ""; tiles.querySelectorAll(".tile").forEach(t => t.classList.toggle("sel", sel.has(t.dataset.tag))); box.onchange && box.onchange(); };
   tags.forEach(tag => {
-    const d = document.createElement("div"); d.className = "tile" + (tag === curTag ? " cur" : ""); d.dataset.tag = tag; d.title = tag;
+    const d = document.createElement("div"); d.className = "tile" + (tag === curTag ? " cur" : "") + (hasTM(tag) ? " tm" : ""); d.dataset.tag = tag; d.title = tag;
     const im = document.createElement("img"), lc = "/thumbs?name=" + encodeURIComponent(tag) + "_thumb.png", sh = THUMB + encodeURIComponent(tag) + "_thumb.png", own = !!(S.tmap[tag] && S.tmap[tag].added);
     im.alt = ""; im.src = own ? lc : sh;      // the sheet's thumbnail first, the local copy if it is missing; a clip added in this tool always uses its own thumbnail (the sheet may hold another photo under that tag)
     im.onerror = () => { im.onerror = () => im.remove(); im.src = own ? sh : lc; };
-    d.append(im, document.createTextNode(tag.replace(/^.*-/, ""))); d.onclick = e => {                                                          // click = just this one; Shift+click = everything from the last click to here; Ctrl+click = add / remove one
-      const i = tags.indexOf(tag);
-      if(e.shiftKey){ const [lo, hi] = [Math.min(anchor, i), Math.max(anchor, i)]; for(let k = lo; k <= hi; k++) sel.add(tags[k]); }
-      else if(e.ctrlKey || e.metaKey){ sel.has(tag) ? sel.delete(tag) : sel.add(tag); anchor = i; }
-      else { sel.clear(); sel.add(tag); anchor = i; }
-      upd();
+    d.append(im, document.createTextNode(tag.replace(/^.*-/, "")));
+    d.onclick = e => {
+      if(e.shiftKey || e.ctrlKey || e.metaKey){ if(tag !== curTag){ sel.has(tag) ? sel.delete(tag) : sel.add(tag); upd(); } }
+      else if(tag !== curTag){ sel.clear(); onOpen(tag); }
     }; tiles.append(d);
   });
-  head.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if(!a) return; sel.clear(); if(a === "all") tags.forEach(t => sel.add(t)); if(a === "cur") sel.add(curTag); upd(); };
+  head.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if(!a) return; if(a === "apply"){ box.onapply && box.onapply(); return; } sel.clear(); if(a === "all") tags.forEach(t => { if(t !== curTag) sel.add(t); }); upd(); };
   upd();
 }
 
 /* ------------------------------------------------------------------ events: time block from the tower-face diagram */
-const EV = {data:null, ex:{}, face:null, ans:{}, T0:31560, T1:32580, STEP:0.5, arr:{}, menu:null, pick:null, sel:new Set(), pv:{z:1, x:0, y:0, fw:0, fh:0, nw:0, nh:0}};
+const EV = {data:null, ex:{}, face:null, ans:{}, T0:31560, T1:32580, STEP:0.5, arr:{}, menu:null, pick:null, tick:new Set(), drafts:{}, opts:{}, pv:{z:1, x:0, y:0, fw:0, fh:0, nw:0, nh:0}};
 const EV_LAB = {none:"Clear (nothing there)", smoke:"Smoke", fire:"Fire", unsure:"Unsure (can't tell)"}, EV_CODE = {none:0, smoke:1, fire:2};
 const EV_COL = {smoke:"#c9ced6", fire:"#ec872c"};      // the same colours the swimlane bars use
 const EV_STYLE = {none:["#ffffff", .5, "#ffffff"], smoke:[EV_COL.smoke, .95, "#ffffff"], fire:[EV_COL.fire, .95, "#ffd9a8"], unsure:["#9b7bd8", .55, "#d3c3f7"]};
@@ -1633,7 +1634,7 @@ function evRender(){
   evSwimDraw(ok);
   evExample(st, D);
   evFaceCards(st);
-  $("#evOk").disabled = !(st.length && marked);
+  $("#evOk").disabled = !(st.length && marked); evOkLabel();
 }
 const evHue = id => (id * 47) % 360;
 function evSwimDraw(ok){
@@ -1846,12 +1847,26 @@ function evFace(f){
   EV.face = f; EV.pick = null; EV.pickW = null; evCloseMenu();
   const wrap = $("#evDiag"); evDiagram(wrap, f, null, true); evRender();
 }
+function evConfirmReplace(tags){        // ticked clips that already hold a time block would be overwritten
+  const had = tags.filter(x => x !== S.cur && S.tmap[x] && S.tmap[x].bracket);
+  return !had.length || confirm(`${had.length} of the ticked clip${had.length > 1 ? "s" : ""} already ${had.length > 1 ? "have a time block" : "has a time block"}. Replace ${had.length > 1 ? "them" : "it"} with this one?`);
+}
+function evOkLabel(){                      // the "Apply to selected" button: only live when clips are selected and a time block is marked
+  const b = $("#evApply").querySelector('[data-a="apply"]'); if(!b) return;
+  const n = EV.tick.size; b.textContent = n ? `Apply to selected (${n})` : "Apply to selected"; b.disabled = !n || $("#evOk").disabled;
+}
+function evOpenOther(tag, keep = true){              // a different clip of the set: keep what was marked on this one (unsaved) and open the other for its own time block
+  const mine = {}; for(const [f, rows] of Object.entries(EV.ans)) for(const [k, a] of Object.entries(rows)) if(a && a !== "reset") (mine[f] = mine[f] || {})[k] = a;
+  if(keep && Object.keys(mine).length) EV.drafts[S.cur] = mine; else delete EV.drafts[S.cur];
+  selectTarget(tag); return openEvents({...EV.opts, switch:true});
+}
 async function openEvents(opts){
   const t = curT(); if(!t) return;
+  if(!(opts && opts.switch)){ EV.drafts = {}; EV.tick = new Set(); EV.opts = opts ? {...opts} : {}; }
   if(!EV.data){ try{ const d = await api("/api/events"); EV.data = d.faces || {}; EV.ex = d.examples || {}; evBuildArr(); }catch(e){ EV.data = {}; } }
   const faces = EV_FACES.filter(f => EV.data[f]);
   $("#evCard").classList.toggle("noev", !faces.length);
-  const ev = t.bracket && t.bracket.events && t.bracket.events.answers; EV.ans = JSON.parse(JSON.stringify(ev || {}));
+  const ev = EV.drafts[t.tag] || (t.bracket && t.bracket.events && t.bracket.events.answers); EV.ans = JSON.parse(JSON.stringify(ev || {}));
   EV.chosenWin = null; EV.pick = null; EV.pickW = null; EV.hov = null; evCloseMenu();       // nothing carries over from the previous clip (a leftover state picked on the swimlane used to lock the new clip to it)
   $("#evTag").textContent = t.tag;
   $("#evCancel").textContent = opts && opts.all ? "Skip" : "Cancel"; $("#evCancel").title = opts && opts.all ? "Skip time blocking for now – the clips are already imported and stay in the pool" : "";
@@ -1866,8 +1881,8 @@ async function openEvents(opts){
     if(evV.src !== tv().src) evV.src = tv().src; $("#evScrub").value = b > a ? Math.round(1000 * clamp((tv().currentTime - a) / (b - a), 0, 1)) : 0; }
   else im.src = mediaUrl(t.tag);
   $("#evC").value = S.view.c; $("#evB").value = S.view.b;
-  const same = brSet(t).map(x => x.tag); EV.sel = new Set(opts && opts.all ? same : [t.tag]);
-  const pk = $("#evApply"); if(same.length > 1){ pk.style.display = ""; pk.onchange = null; clipPicker(pk, same, EV.sel, t.tag); } else pk.style.display = "none";
+  const same = brSet(t).map(x => x.tag);
+  const pk = $("#evApply"); if(same.length > 1){ pk.style.display = ""; pk.onchange = evOkLabel; clipPicker(pk, same, EV.tick, t.tag, evOpenOther, x => !!(S.tmap[x] && S.tmap[x].bracket)); } else pk.style.display = "none";
   const sideFace = EV_FACES.find(f => faces.includes(f) && t.faces && t.faces.length && f[0].toUpperCase() === t.faces[0]);
   // the by-hand range (what the old Time block dialog held)
   $("#brOrig").textContent = "Original: " + (t.orig_unc || "–");
@@ -1887,18 +1902,21 @@ async function openEvents(opts){
 $("#evClear").onclick = () => { delete EV.ans[EV.face]; EV.pick = null; EV.pickW = null; if(EV.chosenWin && EV.chosenWin.f === EV.face) EV.chosenWin = null; evCloseMenu(); evFace(EV.face); };
 $("#evCancel").onclick = () => $("#mEv").classList.remove("open");
 document.addEventListener("pointerdown", e => { if(evMenuOpen() && !e.target.closest("#evMenu") && !e.target.closest(".evc")) evCloseMenu(); }, true);
-$("#evOk").onclick = async () => {
+async function evSave(tags, close){
   if(!EV.cur || !EV.cur.st.length) return;
   const st = EV.cur.st.map(([a, b]) => [Math.floor(a + 1e-6), Math.ceil(b - 1e-6)]), lo = st[0][0], hi = st[st.length - 1][1];
   const answers = {}; for(const [f, rows] of Object.entries(EV.ans)) for(const [k, a] of Object.entries(rows)) if(a && a !== "reset"){ (answers[f] = answers[f] || {})[k] = a; }
-  const t = curT(), tags = $("#evApply").style.display !== "none" ? [...EV.sel] : [S.cur]; if(!tags.length){ toast("Select at least one clip"); return; }
+  if(!evConfirmReplace(tags)) return;
   const events = {answers, stretches:st};
   try{
     const d = await api("/api/bracket/batch", {tags, kind:"between", lo, hi, events});
-    $("#mEv").classList.remove("open"); updateTargets(d.targets);
+    updateTargets(d.targets); tags.forEach(x => delete EV.drafts[x]);
+    if(close) $("#mEv").classList.remove("open"); else { EV.tick.clear(); await openEvents({...EV.opts, switch:true}); }
     toast(`Time block ${evT(lo)} → ${evT(hi, true)}${st.length > 1 ? ` (${st.length} stretches)` : ""} saved for ${tags.length} clip${tags.length > 1 ? "s" : ""}`, 4000);
   }catch(e){ toast(String(e.message || e), 5000); }
-};
+}
+$("#evOk").onclick = () => evSave([S.cur], true);                                             // Confirm and close: this clip only
+$("#evApply").onapply = () => { if(EV.tick.size) evSave(evTags(), false); };                     // Apply to selected: the open clip's time block goes to the selected clips too, the dialogue stays open
 $("#btnEv").onclick = openEvents;
 
 
@@ -1916,7 +1934,7 @@ function alVidRefresh(){
 let alBound = null;
 function boundFor(t){      // the nearest aligned clip before and after this one in the operator's set -> the earliest and latest this clip can start
   const len = x => x.medium === "Video" && x.start_off != null && x.end_off != null ? x.end_off - x.start_off + (x.vfps ? 1 / x.vfps : 0) : 0;
-  const sib = S.targets.filter(x => x.operator === t.operator && x.tag !== t.tag && x.aligned && !x.aligned.bound && x.ord != null);
+  const sib = S.targets.filter(x => x.operator === t.operator && x.batch === t.batch && x.tag !== t.tag && x.aligned && !x.aligned.bound && x.ord != null);
   const before = sib.filter(x => x.ord < t.ord).sort((a, b) => b.ord - a.ord || b.aligned.time - a.aligned.time)[0];
   const after = sib.filter(x => x.ord > t.ord).sort((a, b) => a.ord - b.ord || a.aligned.time - b.aligned.time)[0];
   if(!before || !after) return {err:`Needs an aligned clip both before and after this one in ${t.operator}'s set (${before ? "" : "none before"}${!before && !after ? ", " : ""}${after ? "" : "none after"})`};
@@ -2183,9 +2201,11 @@ function opFill(name){           // an existing photographer: fill empty source/
   if(!it) return;
   const set = (id, v) => { const el = $("#" + id); if(!el.value.trim() && v != null && v !== "") el.value = v; };
   set("impSource", it.src); set("impLoc", it.place); set("impLat", it.lat); set("impLon", it.lon);
+  if(!(IMP.faces || []).length && (it.faces || []).length){ IMP.faces = [...it.faces]; $("#impFaces").querySelectorAll("button").forEach(b => b.classList.toggle("on", IMP.faces.includes(b.textContent))); }
 }
 $("#impOp").addEventListener("input", unkAuto); $("#cutOp").addEventListener("input", unkAuto);
-$("#impOp").oninput = () => { $("#impPrefix").value = opPrefixOf($("#impOp").value); impNext(); impRender(); };
+$("#impOp").oninput = e => { if(e && e.inputType !== "insertText" && e.inputType !== "deleteContentBackward" && e.inputType !== "deleteContentForward" && e.inputType !== "insertFromPaste") opFill($("#impOp").value);   // picked from the suggestion list
+  $("#impPrefix").value = opPrefixOf($("#impOp").value); impNext(); impRender(); };
 $("#impOp").addEventListener("change", () => { opFill($("#impOp").value); impRender(); });
 $("#impOp").addEventListener("keydown", e => { if(e.key === "Enter" || e.key === "Tab"){ const el = e.target; el.setSelectionRange(el.value.length, el.value.length); el.dispatchEvent(new Event("input")); opFill(el.value); } });
 ["#impStart", "#impChrono"].forEach(x => $(x).oninput = impRender);
