@@ -20,9 +20,10 @@ By default the dataset used is pulled from the spreadsheet linked above, and all
 
 ## 1. Quick start
 
-1. Install Python and FFmpeg. Add both to PATH.
-2. Run `pip install Pillow`.
-3. Set up `config.json`, the minimum required:
+1. Select **Download ZIP** in the dropdown menu above and extract the ZIP file into a chosen location.
+2. Install Python and FFmpeg. Add both to PATH.
+3. Run `pip install Pillow`.
+4. Set up `config.json`, the minimum required:
 
    ```json
    {
@@ -39,7 +40,7 @@ By default the dataset used is pulled from the spreadsheet linked above, and all
 
    Write your handle in `"assigned_by"`, and add local backups for `"aligned_csv"` and `"unaligned_csv"` which are used in the event that the main spreadsheet does not load. These are never modified by the tool.
 
-4. Run `python server.py`. It will open on http://127.0.0.1:8765/.
+5. Run `python server.py` in the parent directory. It will open on http://127.0.0.1:8765/.
 
 ## 2. Premise
 
