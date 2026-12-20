@@ -1487,7 +1487,7 @@ function renderPick(){
   updPick(rows.length);
 }
 let shown = [];
-function updPick(n){ $("#pinfo").textContent = `${shown.length} shown${shown.length > 400 ? " (first 400 listed)" : ""} · ${pickSel.size} selected`; $("#pOk").textContent = `Load selected (${pickSel.size})`; }
+function updPick(n){ $("#pinfo").textContent = `${shown.length} shown from ${new Set(shown.map(c => c.operator)).size} operator${new Set(shown.map(c => c.operator)).size === 1 ? "" : "s"}${shown.length > 400 ? " (first 400 listed)" : ""} · ${pickSel.size} selected`; $("#pOk").textContent = `Load selected (${pickSel.size})`; }
 const syncClr = (inp, btn) => btn.style.display = inp.value ? "block" : "none";
 ["#pFrom", "#pTo"].forEach(x => $(x).oninput = renderPick);
 $("#pRangeX").onclick = () => { $("#pFrom").value = ""; $("#pTo").value = ""; renderPick(); };
@@ -1603,6 +1603,7 @@ const evT = (t, up) => { const n = up ? Math.ceil(t - 1e-6) : Math.floor(t + 1e-
 function evRender(){
   const f = EV.face, d = EV.data[f]; if(!d) return;
   let ok = evFeasible(), st = evStretches(ok);
+  if(EV.chosenWin && !EV.ans[EV.chosenWin.f]) EV.chosenWin = null;      // a picked state only counts while its answers still exist
   const cw = EV.chosenWin;
   if(cw){      // states picked on the swimlane: the block is exactly those windows (still narrowed by what other faces say), not every time the same events could occur
     const keep = EV.ans[cw.f]; delete EV.ans[cw.f]; const others = evStretches(evFeasible()); EV.ans[cw.f] = keep;
@@ -1851,6 +1852,7 @@ async function openEvents(opts){
   const faces = EV_FACES.filter(f => EV.data[f]);
   $("#evCard").classList.toggle("noev", !faces.length);
   const ev = t.bracket && t.bracket.events && t.bracket.events.answers; EV.ans = JSON.parse(JSON.stringify(ev || {}));
+  EV.chosenWin = null; EV.pick = null; EV.pickW = null; EV.hov = null; evCloseMenu();       // nothing carries over from the previous clip (a leftover state picked on the swimlane used to lock the new clip to it)
   $("#evTag").textContent = t.tag;
   $("#evCancel").textContent = opts && opts.all ? "Skip" : "Cancel"; $("#evCancel").title = opts && opts.all ? "Skip time blocking for now – the clips are already imported and stay in the pool" : "";
   $("#evTabs").innerHTML = faces.map(f => `<button data-f="${f}">${f[0].toUpperCase() + f.slice(1)}<span class="bd"></span></button>`).join("");
@@ -2138,14 +2140,17 @@ async function reloadSheet(){
 $("#srcReload").onclick = reloadSheet; $("#srcClose").onclick = () => $("#mSrc").classList.remove("open");
 $("#btnImpMenu").onclick = e => { e.stopPropagation(); $("#impMenu").classList.toggle("open"); };
 addEventListener("click", () => $("#impMenu").classList.remove("open"));
-$("#btnImp").onclick = openImport;
+$("#btnImp").onclick = () => { impClear(); openImport(); };
 $("#impCancel").onclick = () => $("#mImp").classList.remove("open");
+function impClear(){                 // every field back to empty: nothing from a previous import is remembered
+  Object.assign(IMP, {rows:[], faces:[]});
+  ["impFolder", "impOp", "impPrefix", "impSource", "impLoc", "impLat", "impLon"].forEach(i => $("#" + i).value = ""); $("#impStart").value = 1; $("#impUnc").value = ""; $("#impFiles").value = "";
+  $("#impTbl tbody").innerHTML = ""; $("#impChosen").textContent = ""; $("#impInfo").textContent = ""; $("#impOk").disabled = true;
+  $("#impFaces").querySelectorAll("button").forEach(b => b.classList.remove("on"));
+}
 $("#impReset").onclick = () => {
   if(IMP.rows.length && !confirm("Cancel this upload? The chosen photos and the details you typed are discarded.")) return;
-  Object.assign(IMP, {rows:[], faces:[]});
-  ["impFolder", "impOp", "impPrefix", "impSource", "impLoc", "impLat", "impLon"].forEach(i => $("#" + i).value = ""); $("#impStart").value = 1; $("#impUnc").value = "";
-  $("#impTbl tbody").innerHTML = ""; $("#impChosen").textContent = ""; $("#impInfo").textContent = ""; $("#impOk").disabled = true;
-  $("#impFaces").querySelectorAll("button").forEach(b => b.classList.remove("on")); $("#mImp").classList.remove("open");
+  impClear(); $("#mImp").classList.remove("open");
 };
 /* operator suggestions: the next free "Unknown AAA"-style name first (last letter changes first), then every operator already in the sheets */
 const UNK_RE = /^unknown\s+([A-Za-z]+)$/i;
@@ -2231,7 +2236,7 @@ $("#impOk").onclick = async () => {
     const d = await api("/api/import/commit", {operator:$("#impOp").value.trim(), prefix:$("#impPrefix").value.trim(), start:parseInt($("#impStart").value) || 1,
       source:$("#impSource").value.trim(), unc:$("#impUnc").value.trim(), location:$("#impLoc").value.trim(), faces:IMP.faces, items});
     $("#mImp").classList.remove("open"); updateTargets(d.targets); toast(`Imported ${d.tags.length} photos (${d.tags[0]} … ${d.tags[d.tags.length - 1]})` + (d.moved ? ` – numbered from ${d.tags[0]} because the number you asked for was already taken` : ""), d.moved ? 7000 : 4000);
-    IMP.rows = []; $("#impTbl tbody").innerHTML = ""; $("#impChosen").textContent = "";
+    impClear();
     selectTarget(d.tags[0]); openBracket({all:true});               // straight on to time blocking the new set
   }catch(e){ toast(String(e.message || e), 6000); }
 };
@@ -2468,16 +2473,21 @@ async function resOpen(name){
 }
 $("#btnRes").onclick = openResults; $("#resClose").onclick = () => $("#mRes").classList.remove("open"); $("#resFolder").onclick = () => resOpen(null);
 $("#resCopy").onclick = async () => { try{ await navigator.clipboard.writeText(RES_FOLDER); toast("Path copied", 1500); }catch(e){ toast(RES_FOLDER, 6000); } };
-$("#btnCutOpen").onclick = () => { $("#mCut").classList.add("open"); $("#cutPath").focus(); };
+$("#btnCutOpen").onclick = () => {
+  if((CUT.segs.length || CUT.pendIn != null) && !confirm("You have an unfinished video upload. Discard it and start a new one?")) return;
+  cutClear(); $("#mCut").classList.add("open"); $("#cutPath").focus();
+};
 $("#cutCancel").onclick = () => { cutV().pause(); $("#mCut").classList.remove("open"); };
-$("#cutReset").onclick = () => {
-  if((CUT.segs.length || CUT.pendIn != null) && !confirm("Cancel this upload? The video, the clips you marked and the details you typed are discarded.")) return;
+function cutClear(){                 // the cutter back to empty: no video, clips or typed details from a previous import
   clearTimeout(CUT.poll); cutV().pause(); cutV().removeAttribute("src"); cutV().load();
-  Object.assign(CUT, {id:null, info:null, segs:[], pendIn:null, marks:[], cuts:[], poll:null, speed:3, existing:[], hist:[], exDef:null}); $("#cutEx").style.display = "none";
+  Object.assign(CUT, {id:null, info:null, segs:[], pendIn:null, marks:[], cuts:[], poll:null, speed:3, existing:[], hist:[], exDef:null, setTag:null, unset:[]}); $("#cutEx").style.display = "none";
   ["cutPath", "cutOp", "cutPrefix", "cutSource", "cutLoc", "cutLat", "cutLon"].forEach(i => $("#" + i).value = ""); $("#cutStart").value = 1; $("#cutUnc").value = "";
   $("#cutStat").textContent = ""; $("#cutCuts").textContent = ""; $("#cutWarn").style.display = "none"; $("#cutFps").textContent = ""; $("#cutRead").textContent = "--:--:--:--"; $("#cutFrame").textContent = ""; $("#cutHint").textContent = "";
   $("#cutTl").innerHTML = ""; $("#cutSegs").innerHTML = ""; $("#cutCount").textContent = ""; $("#cutMsg").style.display = "none"; $("#cutOk").disabled = true;
-  $("#mCut").classList.remove("open");
+}
+$("#cutReset").onclick = () => {
+  if((CUT.segs.length || CUT.pendIn != null) && !confirm("Cancel this upload? The video, the clips you marked and the details you typed are discarded.")) return;
+  cutClear(); $("#mCut").classList.remove("open");
 };
 $("#cutOpen").onclick = async () => {
   try{
@@ -2521,7 +2531,7 @@ $("#cutOk").onclick = async () => {
     const lost = CUT.marks.filter(m => !CUT.segs.some(g => m >= g.in && m <= g.out)).length;
     $("#mCut").classList.remove("open"); cutV().pause(); updateTargets(d.targets);
     toast(`Imported ${d.tags.length} clips (${d.tags[0]} … ${d.tags[d.tags.length - 1]})${lost ? ` · ${lost} mark(s) outside any clip were dropped` : ""}`, 5000);
-    CUT.segs = []; CUT.marks = []; CUT.hist = []; CUT.exDef = null; CUT.existing = []; cutRender(); selectTarget(d.tags[0]); openBracket({all:true});
+    cutClear(); selectTarget(d.tags[0]); openBracket({all:true});
   }catch(e){ toast(String(e.message || e), 6000); }
 };
 
