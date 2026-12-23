@@ -9,8 +9,7 @@ Python standard library + ffmpeg is enough to run the tool, but Pillow is highly
 
 By default the dataset used is pulled from the spreadsheet linked above, and all edits and additions are saved locally to separate CSV files. **The photos and videos in the dataset are available on the [Internet Archive](https://archive.org/download/2001-09-11_synchronised-media-repository/2001-09-11_synchronised-media-repository/).**
 
-Video installation and usage guide:
-https://www.youtube.com/watch?v=tgptI6CEUrE
+Find the [video installation and usage guide here](https://www.youtube.com/watch?v=tgptI6CEUrE).
 
 ## Contents
 
