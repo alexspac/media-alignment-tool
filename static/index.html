@@ -783,7 +783,7 @@ function selectTarget(tag){
   vid.pause(); S.view.nw = 0; if(S.link){ S.link = null; updLink(); }
   $("#tmsg").style.display = "grid"; $("#tmsg").textContent = t.exists ? (isV ? "Loading video…" : "Loading…") : "File not found – check media_root in config.json";
   S.vtoken = (S.vtoken || 0) + 1;
-  if(isV){ img.removeAttribute("src"); vid.removeAttribute("src"); if(t.exists) vidLoad(t); }
+  if(isV){ img.removeAttribute("src"); vid.removeAttribute("src"); vid.dataset.ready = ""; if(t.exists) vidLoad(t); }      // ready = the tag whose video is really loaded (the element keeps showing the previous video until the new one arrives)
   else { vid.removeAttribute("src"); if(t.exists) img.src = mediaUrl(tag); else img.removeAttribute("src"); }
   renderTargetInfo(); renderDrawer(); renderTimeline(); renderHk();
 }
@@ -1821,9 +1821,13 @@ function evPhotoFit(){
   const box = $("#evPhoto").getBoundingClientRect(), p = EV.pv; if(!p.nw) return;
   const sc = Math.min(box.width / p.nw, box.height / p.nh); p.fw = p.nw * sc; p.fh = p.nh * sc; p.z = 1; p.x = (box.width - p.fw) / 2; p.y = (box.height - p.fh) / 2; evPhotoApply();
 }
+(function(){        // the picture in the Time block window is grabbed from the viewer's video: a freshly added (or just switched to) video is not decoded yet when the window opens, so grab again as soon as a frame arrives
+  const again = () => { const t = S.cur && curT(); if($("#mEv").classList.contains("open") && t && t.medium === "Video" && $("#tvid").dataset.ready === t.tag){ if(evV && tv().src && evV.src !== tv().src) evV.src = tv().src; if(!EV.scrubbing) evGrab(); } };
+  ["loadeddata", "seeked", "canplay"].forEach(n => $("#tvid").addEventListener(n, again));
+})();
 let evV = null;           // this window's own copy of the target video, so scrolling here never moves the viewer behind it
 function evGrab(v){       // the frame a video is showing, as the picture in this window
-  v = v || tv(); if(!v.videoWidth) return;
+  v = v || tv(); if(!v.videoWidth || (v === tv() && v.dataset.ready !== S.cur)) return;      // not the previous clip's frame
   const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0);
   $("#evImg").src = c.toDataURL("image/jpeg", 0.92);
 }
@@ -1876,9 +1880,10 @@ async function openEvents(opts){
   EV.pv.nw = 0; const im = $("#evImg");
   EV.scrubbing = false; $("#evScrub").style.display = t.medium === "Video" ? "" : "none";
   if(t.medium === "Video"){
+    if($("#tvid").dataset.ready !== t.tag) im.removeAttribute("src");      // never show the previous clip while this one loads
     evGrab(); const [a, b] = vWin();
     if(!evV){ evV = document.createElement("video"); evV.muted = true; evV.preload = "auto"; evV.playsInline = true; }
-    if(evV.src !== tv().src) evV.src = tv().src; $("#evScrub").value = b > a ? Math.round(1000 * clamp((tv().currentTime - a) / (b - a), 0, 1)) : 0; }
+    if(tv().src && evV.src !== tv().src) evV.src = tv().src; $("#evScrub").value = b > a ? Math.round(1000 * clamp((tv().currentTime - a) / (b - a), 0, 1)) : 0; }
   else im.src = mediaUrl(t.tag);
   $("#evC").value = S.view.c; $("#evB").value = S.view.b;
   const same = brSet(t).map(x => x.tag);
@@ -2467,7 +2472,7 @@ function cutExisting(df){       // this video was cut before: show those clips, 
   if(!df) return;
   const fill = (id, v) => { const el = $("#" + id); if(v != null && v !== "" && !el.value) el.value = v; };
   fill("cutOp", df.operator); fill("cutSource", df.source); fill("cutLoc", df.location); fill("cutLat", df.lat); fill("cutLon", df.lon);
-  if(!$("#cutUnc").value && df.unc && [...$("#cutUnc").options].some(o => o.value === df.unc)) $("#cutUnc").value = df.unc;
+  // the uncertainty is deliberately NOT copied from the earlier clips of this video: it described the time of those clips, and a clip cut later in the footage happened later
   CUT.exDef = df; cutAutoPrefix();
 }
 function cutNext(){
@@ -2702,7 +2707,7 @@ function vToggleMark(){
   vSaveMarks(i >= 0 ? list.filter((_, j) => j !== i) : [...list, {off, time:S.t}].sort((x, y) => x.off - y.off || (x.time ?? 0) - (y.time ?? 0)));
 }
 function vPlayPause(){ if(S.link){ if(S.dir) stopPlay(); else { S.dir = 1; S.latched = true; updateTransport(); } return; } const v = tv(), [a, b] = vWin(); if(v.paused){ if(v.currentTime >= b - 0.05 || v.currentTime < a) v.currentTime = a; v.play(); } else v.pause(); vRender(); }
-tv().addEventListener("loadedmetadata", () => { S.view.nw = tv().videoWidth; S.view.nh = tv().videoHeight; $("#tmsg").style.display = "none"; tv().style.visibility = "visible"; resetZoom(); tv().currentTime = vWin()[0]; vRender(); if(!S.link) vLinkAligned(true); });
+tv().addEventListener("loadedmetadata", () => { tv().dataset.ready = S.cur; S.view.nw = tv().videoWidth; S.view.nh = tv().videoHeight; $("#tmsg").style.display = "none"; tv().style.visibility = "visible"; resetZoom(); tv().currentTime = vWin()[0]; vRender(); if(!S.link) vLinkAligned(true); });
 tv().addEventListener("error", () => {
   if(!tv().getAttribute("src")) return;
   if(tv().dataset.mode === "direct"){ vidProxy(curT(), S.vtoken); }        // the browser can't play this file as it is: use a re-encoded copy
